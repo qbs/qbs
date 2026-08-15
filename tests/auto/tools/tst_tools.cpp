@@ -52,6 +52,7 @@
 #include <tools/profile.h>
 #include <tools/set.h>
 #include <tools/settings.h>
+#include <tools/settingsjson.h>
 #include <tools/setupprojectparameters.h>
 #include <tools/span.h>
 #include <tools/stringutils.h>
@@ -60,6 +61,9 @@
 #include <QtCore/qdir.h>
 #include <QtCore/qfile.h>
 #include <QtCore/qfileinfo.h>
+#include <QtCore/qjsonarray.h>
+#include <QtCore/qjsondocument.h>
+#include <QtCore/qjsonobject.h>
 #include <QtCore/qsettings.h>
 #include <QtCore/qtemporarydir.h>
 #include <QtCore/qtemporaryfile.h>
@@ -327,6 +331,161 @@ void TestTools::testSettingsMigration_data()
     QTest::newRow("settings dir with lots of versions") << setupSettingsDir1() << true;
     QTest::newRow("settings dir with only a fallback") << setupSettingsDir2() << true;
     QTest::newRow("no previous settings") << setupSettingsDir3() << false;
+}
+
+void TestTools::testJsonSettings()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString filePath = dir.path() + QLatin1String("/settings.json");
+
+    const QVariantMap nestedMap{{QStringLiteral("enabled"), true}, {QStringLiteral("count"), 7}};
+    const QVariantMap map{
+        {QStringLiteral("boolean"), true},
+        {QStringLiteral("integer"), 23},
+        {QStringLiteral("string"), QStringLiteral("map string")},
+        {QStringLiteral("object"), nestedMap}};
+    const QList<std::pair<QString, QVariant>> values{
+        {QStringLiteral("boolean"), true},
+        {QStringLiteral("integer"), 42},
+        {QStringLiteral("string"), QStringLiteral("a string")},
+        {QStringLiteral("object"), map},
+        {QStringLiteral("listOfMaps"),
+         QVariantList{
+             QVariantMap{{QStringLiteral("userName"), QStringLiteral("one")}},
+             QVariantMap{{QStringLiteral("userName"), QStringLiteral("two")}}}},
+        {QStringLiteral("profiles/gcc/cpp/compilerPath"), QStringLiteral("/usr/bin/g++")}};
+
+    {
+        QSettings settings(filePath, jsonSettingsFormat());
+        for (const auto &[key, value] : values)
+            settings.setValue(key, value);
+        settings.beginWriteArray(QStringLiteral("logins"));
+        settings.setArrayIndex(0);
+        settings.setValue(QStringLiteral("userName"), QStringLiteral("one"));
+        settings.setArrayIndex(1);
+        settings.setValue(QStringLiteral("userName"), QStringLiteral("two"));
+        settings.endArray();
+        settings.setValue(QStringLiteral("empty"), QVariant());
+        settings.sync();
+        QCOMPARE(settings.status(), QSettings::NoError);
+    }
+
+    QFile file(filePath);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QJsonObject json = QJsonDocument::fromJson(file.readAll()).object();
+    QCOMPARE(
+        json.value(QStringLiteral("profiles"))
+            .toObject()
+            .value(QStringLiteral("gcc"))
+            .toObject()
+            .value(QStringLiteral("cpp"))
+            .toObject()
+            .value(QStringLiteral("compilerPath"))
+            .toString(),
+        QStringLiteral("/usr/bin/g++"));
+    QVERIFY(json.value(QStringLiteral("object")).toString().startsWith(QLatin1String("@Variant(")));
+    QVERIFY(
+        json.value(QStringLiteral("listOfMaps")).toString().startsWith(QLatin1String("@Variant(")));
+    QVERIFY(json.value(QStringLiteral("empty")).isNull());
+    const QJsonArray logins = json.value(QStringLiteral("logins")).toArray();
+    QCOMPARE(logins.size(), 2);
+    QCOMPARE(
+        logins.at(0).toObject().value(QStringLiteral("userName")).toString(),
+        QStringLiteral("one"));
+    QCOMPARE(
+        logins.at(1).toObject().value(QStringLiteral("userName")).toString(),
+        QStringLiteral("two"));
+
+    QSettings settings(filePath, jsonSettingsFormat());
+    for (const auto &[key, expected] : values) {
+        const QVariant actual = settings.value(key);
+        if (key == QLatin1String("integer"))
+            QCOMPARE(actual.toInt(), expected.toInt());
+        else {
+            QCOMPARE(actual.userType(), expected.userType());
+            QCOMPARE(actual, expected);
+        }
+    }
+    QCOMPARE(
+        settings.value(QStringLiteral("object")).toMap().value(QStringLiteral("object")).userType(),
+        QMetaType::QVariantMap);
+    QCOMPARE(settings.beginReadArray(QStringLiteral("logins")), 2);
+    settings.setArrayIndex(0);
+    QCOMPARE(settings.value(QStringLiteral("userName")).toString(), QStringLiteral("one"));
+    settings.setArrayIndex(1);
+    QCOMPARE(settings.value(QStringLiteral("userName")).toString(), QStringLiteral("two"));
+    settings.endArray();
+    QVERIFY(settings.contains(QStringLiteral("empty")));
+    QCOMPARE(settings.value(QStringLiteral("empty")), QVariant());
+
+    const QString plainSizePath = dir.path() + QLatin1String("/plain-size.json");
+    {
+        QFile plainSizeFile(plainSizePath);
+        QVERIFY(plainSizeFile.open(QIODevice::WriteOnly));
+        const QJsonObject widget{
+            {QStringLiteral("name"), QStringLiteral("x")},
+            {QStringLiteral("size"), 0},
+            {QStringLiteral("type"), QStringLiteral("x")}};
+        QVERIFY(
+            plainSizeFile.write(
+                QJsonDocument(QJsonObject{{QStringLiteral("widget"), widget}}).toJson())
+            > 0);
+    }
+    {
+        QSettings plainSizeSettings(plainSizePath, jsonSettingsFormat());
+        plainSizeSettings.sync();
+        QCOMPARE(plainSizeSettings.status(), QSettings::NoError);
+    }
+    QFile plainSizeFile(plainSizePath);
+    QVERIFY(plainSizeFile.open(QIODevice::ReadOnly));
+    const QJsonObject widget = QJsonDocument::fromJson(plainSizeFile.readAll())
+                                   .object()
+                                   .value(QStringLiteral("widget"))
+                                   .toObject();
+    QCOMPARE(widget.value(QStringLiteral("name")).toString(), QStringLiteral("x"));
+    QCOMPARE(widget.value(QStringLiteral("size")).toInt(), 0);
+    QCOMPARE(widget.value(QStringLiteral("type")).toString(), QStringLiteral("x"));
+
+    const QString scalarArrayPath = dir.path() + QLatin1String("/scalar-array.json");
+    const QVariantMap scalarValues{
+        {QStringLiteral("emptyGroup/size"), QVariant(0)},
+        {QStringLiteral("scalars/size"), QVariant(2)},
+        {QStringLiteral("scalars/1"), QStringLiteral("a")},
+        {QStringLiteral("scalars/2"), QStringLiteral("b")},
+        {QStringLiteral("size"), QVariant(1)},
+        {QStringLiteral("1/x"), QStringLiteral("a")},
+    };
+    {
+        QSettings scalarSettings(scalarArrayPath, jsonSettingsFormat());
+        for (auto it = scalarValues.cbegin(); it != scalarValues.cend(); ++it)
+            scalarSettings.setValue(it.key(), it.value());
+        scalarSettings.sync();
+        QCOMPARE(scalarSettings.status(), QSettings::NoError);
+    }
+    QFile scalarArrayFile(scalarArrayPath);
+    QVERIFY(scalarArrayFile.open(QIODevice::ReadOnly));
+    const QJsonObject scalarJson = QJsonDocument::fromJson(scalarArrayFile.readAll()).object();
+    const QJsonObject emptyGroup = scalarJson.value(QStringLiteral("emptyGroup")).toObject();
+    const QJsonObject scalars = scalarJson.value(QStringLiteral("scalars")).toObject();
+    QVERIFY(scalarJson.value(QStringLiteral("emptyGroup")).isObject());
+    QVERIFY(scalarJson.value(QStringLiteral("scalars")).isObject());
+    QVERIFY(scalarJson.value(QStringLiteral("1")).isObject());
+    QCOMPARE(emptyGroup.value(QStringLiteral("size")).toInt(), 0);
+    QCOMPARE(scalars.value(QStringLiteral("1")).toString(), QStringLiteral("a"));
+    QCOMPARE(scalars.value(QStringLiteral("2")).toString(), QStringLiteral("b"));
+    QCOMPARE(
+        scalarJson.value(QStringLiteral("1")).toObject().value(QStringLiteral("x")).toString(),
+        QStringLiteral("a"));
+    QSettings scalarSettings(scalarArrayPath, jsonSettingsFormat());
+    QCOMPARE(scalarSettings.status(), QSettings::NoError);
+    for (auto it = scalarValues.cbegin(); it != scalarValues.cend(); ++it) {
+        const QVariant actual = scalarSettings.value(it.key());
+        if (it.value().userType() == QMetaType::Int)
+            QCOMPARE(actual.toInt(), it.value().toInt());
+        else
+            QCOMPARE(actual, it.value());
+    }
 }
 
 QString TestTools::setupSettingsDir1()

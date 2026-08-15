@@ -105,6 +105,8 @@ static SettingsFormat checkSettingsFormat(SettingsFormat format)
 
 SettingsFormat settingsFormatFromString(QStringView format)
 {
+    if (format == u"json")
+        return SettingsFormat::Json;
     if (format == u"native")
         return checkSettingsFormat(SettingsFormat::Native);
     if (format == u"ini")
@@ -114,7 +116,7 @@ SettingsFormat settingsFormatFromString(QStringView format)
 
 QString settingsFormatDescription()
 {
-    return Tr::tr("Possible values for <format> are 'native' and 'ini'.");
+    return Tr::tr("Possible values for <format> are 'json', 'native' and 'ini'.");
 }
 
 Settings::Settings(const QString &baseDir)
@@ -132,8 +134,9 @@ Settings::Settings(const QString &baseDir, const QString &systemBaseDir)
 Settings::Settings(const QString &baseDir, const QString &systemBaseDir, SettingsFormat format)
     : m_settings(SettingsCreator(baseDir, checkSettingsFormat(format)).getQSettings())
     , m_systemSettings(
-          std::make_unique<QSettings>(
-              SettingsCreator::settingsFilePath(systemBaseDir, format), QSettings::IniFormat))
+          SettingsCreator::createQSettings(
+              SettingsCreator::settingsFilePath(systemBaseDir, format),
+              format == SettingsFormat::Json ? SettingsFormat::Json : SettingsFormat::Ini))
     , m_baseDir(baseDir)
 {
     // Actual qbs settings are stored transparently within a group, because QSettings

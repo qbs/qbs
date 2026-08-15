@@ -120,6 +120,9 @@ private slots:
         QCOMPARE(ConsoleLogger::instance().logSink()->logLevel(), LoggerTrace);
 
         QVERIFY(
+            parser.parseCommandLine(QStringList() << "--settings-format" << "json" << m_fileArgs));
+        QCOMPARE(parser.settingsFormat(), SettingsFormat::Json);
+        QVERIFY(
             parser.parseCommandLine(QStringList() << "--settings-format" << "ini" << m_fileArgs));
         QCOMPARE(parser.settingsFormat(), SettingsFormat::Ini);
         if (Internal::HostOsInfo::isWindowsHost()) {

@@ -175,6 +175,7 @@ void ConfigCommandLineParser::printUsage() const
         "    --list [<root> ...]      list keys under key <root> or all keys\n"
         "    --user                   consider only user-level settings\n"
         "    --system                 consider only system-level settings\n"
+        "    --settings-format <fmt>  use json, native or ini for settings\n"
         "    --unset <name>           remove key with given name\n"
         "    --add-profile <name> <key> <value> ...  add profile with the given name and "
         "properties\n"

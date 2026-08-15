@@ -55,7 +55,7 @@ QT_END_NAMESPACE
 
 namespace qbs {
 
-enum class SettingsFormat { Native, Ini };
+enum class SettingsFormat { Native, Ini, Json };
 
 QBS_EXPORT SettingsFormat defaultSettingsFormat();
 QBS_EXPORT SettingsFormat settingsFormatFromString(QStringView format);

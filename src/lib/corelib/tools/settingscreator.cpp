@@ -44,6 +44,7 @@
 
 #include "fileinfo.h"
 #include "settings.h"
+#include "settingsjson.h"
 
 #include <QtCore/qdiriterator.h>
 #include <QtCore/qfileinfo.h>
@@ -73,6 +74,8 @@ QSettings::Format qSettingsFormat(SettingsFormat format)
         return QSettings::NativeFormat;
     case SettingsFormat::Ini:
         return QSettings::IniFormat;
+    case SettingsFormat::Json:
+        return jsonSettingsFormat();
     }
     Q_UNREACHABLE();
 }
@@ -85,8 +88,9 @@ SettingsCreator::SettingsCreator(QString baseDir, SettingsFormat format)
 
 QString SettingsCreator::settingsFilePath(const QString &baseDir, SettingsFormat format)
 {
-    Q_UNUSED(format);
-    return baseDir + QLatin1String("/qbs.conf");
+    return baseDir
+           + (format == SettingsFormat::Json ? QLatin1String("/qbs.json")
+                                             : QLatin1String("/qbs.conf"));
 }
 
 std::unique_ptr<QSettings> SettingsCreator::getQSettings()

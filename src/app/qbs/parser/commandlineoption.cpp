@@ -589,7 +589,7 @@ QString SettingsFormatOption::description(CommandType command) const
     Q_UNUSED(command);
     return Tr::tr(
                "%1 <format>\n"
-               "\tPossible values are 'native' and 'ini'.\n"
+               "\tPossible values are 'json', 'native' and 'ini'.\n"
                "\t'native' is not supported on Windows, where it would use the registry.\n")
         .arg(longRepresentation());
 }
