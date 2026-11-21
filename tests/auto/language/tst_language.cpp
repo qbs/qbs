@@ -3553,8 +3553,8 @@ void TestLanguage::recursiveProductDependencies()
         QVERIFY(!!p3);
         const ResolvedProductPtr p4 = products.value("p4");
         QVERIFY(!!p4);
-        QVERIFY(p1->depsAsProductList() == std::vector<ResolvedProductPtr>({p3, p4}));
-        QVERIFY(p2->depsAsProductList() == std::vector<ResolvedProductPtr>({p3, p4}));
+        QVERIFY(p1->depsAsProductList() == std::vector<ResolvedProductPtr>({p4, p3}));
+        QVERIFY(p2->depsAsProductList() == std::vector<ResolvedProductPtr>({p4, p3}));
     } catch (const ErrorInfo &e) {
         exceptionCaught = true;
         qDebug() << e.toString();

@@ -2352,12 +2352,13 @@ void TestBlackbox::cxxModules_data()
     QTest::newRow("partitions-library") << "part-lib";
     QTest::newRow("no-modules") << "no-modules";
     QTest::newRow("extensions") << "extensions";
+    QTest::newRow("duplicate-modules") << "duplicate-modules";
 }
 
 void TestBlackbox::cxxModules()
 {
     QFETCH(QString, projectDir);
-    QDir::setCurrent(testDataDir + "/cxx-modules/" + projectDir);
+    QVERIFY(QDir::setCurrent(testDataDir + "/cxx-modules/" + projectDir));
 
     rmDirR(relativeBuildDir());
     QCOMPARE(runQbs(QbsRunParameters{"resolve"}), 0);

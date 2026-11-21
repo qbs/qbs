@@ -635,7 +635,9 @@ function prepareModuleMap(input, output, product) {
     var modulesFromDeps = {};
     product.dependencies.forEach(function(dep){
         (dep.artifacts["compiled-module"] || []).forEach(function(a) {
-            modulesFromDeps[a.completeBaseName.replace('-', ':')] = a.filePath;
+            var moduleName = a.completeBaseName.replace('-', ':');
+            if (!modulesFromDeps.hasOwnProperty(moduleName))
+                modulesFromDeps[moduleName] = a.filePath;
         });
     });
 
