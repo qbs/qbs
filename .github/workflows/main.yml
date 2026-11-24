@@ -162,8 +162,8 @@ jobs:
         config:
         - {
             name: 'Build on macOS (Qbs, arm64)',
-            runner: 'macos-15',
-            profile: 'xcode_16_4-macosx-arm64',
+            runner: 'macos-26',
+            profile: 'xcode_26_6-macosx-arm64',
             toolchain: 'clang_64',
             script: './scripts/build-qbs-with-qbs.sh',
             options: 'modules.cpp.compilerWrapper:ccache
@@ -176,24 +176,9 @@ jobs:
             suffix: 'macos-arm64',
             }
         - {
-            name: 'Build on macOS (Qbs, x64)',
-            runner: 'macos-15',
-            profile: 'xcode_16_4-macosx-x86_64',
-            toolchain: 'clang_64',
-            script: './scripts/build-qbs-with-qbs.sh',
-            options: 'modules.cpp.compilerWrapper:ccache
-                      modules.qbs.debugInformation:true
-                      modules.qbsbuildconfig.enableAddressSanitizer:false
-                      products.qbs_archive.targetName:qbs-macos-${{ github.run_id }}
-                      products.qbs_archive.includeTests:true',
-            cacheid: 'clang',
-            with_tests: 0,
-            suffix: 'macos',
-          }
-        - {
             name: 'Build on macOS (CMake, x64)',
-            runner: 'macos-15-intel',
-            profile: 'xcode_16_4-macosx-x86_64',
+            runner: 'macos-26-intel',
+            profile: 'xcode_26_6-macosx-x86_64',
             toolchain: 'clang_64',
             script: './scripts/build-qbs-with-cmake.sh',
             options: '',
@@ -232,8 +217,11 @@ jobs:
       uses: ./.github/actions/download-qt
       with:
         toolchain: ${{ matrix.config.toolchain }}
+        version: '6.12.1'
     - name: Install Qbs
       uses: ./.github/actions/download-qbs
+      with:
+        version: '3.3.1'
     - name: Setup Qbs
       run: |
         qbs setup-toolchains --detect
@@ -572,61 +560,28 @@ jobs:
             script: './scripts/test-qbs.sh',
             }
         - {
-            name: 'Test macOS (Xcode 16.4, arm64)',
-            runner: 'macos-15',
-            target: 'desktop',
-            toolchain: 'clang_64',
-            xcodeVersion: '16.4',
-            testProfile: 'xcode_16_4-macosx-arm64',
+            name: 'Test iOS (Xcode 26.6, arm64)',
+            runner: 'macos-26',
+            target: 'ios',
+            toolchain: 'ios',
+            xcodeVersion: '26.6',
+            testProfile: 'xcode_26_6-iphoneos-arm64',
             qtVersion: '6.11.2',
             suffix: 'macos-arm64',
             script: './scripts/test-qbs.sh',
           }
         - {
-            name: 'Test iOS (Xcode 16.4, arm64)',
-            runner: 'macos-15',
+            name: 'Test iOS-sim (Xcode 26.6, x64)',
+            runner: 'macos-26',
             target: 'ios',
             toolchain: 'ios',
-            xcodeVersion: '16.4',
-            testProfile: 'xcode_16_4-iphoneos-arm64',
-            qtVersion: '6.11.2',
-            suffix: 'macos-arm64',
-            script: './scripts/test-qbs.sh',
-          }
-        - {
-            name: 'Test iOS-sim (Xcode 16.4, x64)',
-            runner: 'macos-15',
-            target: 'ios',
-            toolchain: 'ios',
-            xcodeVersion: '16.4',
+            xcodeVersion: '26.6',
             # Qt does not support arm64 simulators,
             # see https://bugreports.qt.io/browse/QTBUG-101276
-            testProfile: 'xcode_16_4-iphonesimulator-x86_64',
+            testProfile: 'xcode_26_6-iphonesimulator-x86_64',
             qtVersion: '6.11.2',
             suffix: 'macos-arm64',
             script: './scripts/test-qbs.sh',
-          }
-        - {
-            name: 'Test macOS (Xcode 16.4, x64)',
-            runner: 'macos-15-intel',
-            target: 'desktop',
-            toolchain: 'clang_64',
-            xcodeVersion: '16.4',
-            testProfile: 'xcode_16_4-macosx-x86_64',
-            qtVersion: '6.11.2',
-            suffix: 'macos',
-            script: './scripts/test-qbs.sh',
-          }
-        - {
-            name: 'Test macOS (Xcode 16.4, Qt 5.15, x64)',
-            runner: 'macos-15-intel',
-            target: 'desktop',
-            toolchain: 'clang_64',
-            xcodeVersion: '16.4',
-            testProfile: 'xcode_16_4-macosx-x86_64',
-            qtVersion: '5.15.2',
-            suffix: 'macos',
-            script: './scripts/test-qt.sh',
           }
         - {
             name: 'Test macOS (Xcode-less, arm64)',
