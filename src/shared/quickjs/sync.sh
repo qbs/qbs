@@ -12,6 +12,7 @@ FILES="
 builtin-array-fromasync.h
 builtin-iterator-zip.h
 builtin-iterator-zip-keyed.h
+cutils.h
 dtoa.c
 dtoa.h
 libregexp-opcode.h

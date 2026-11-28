@@ -310,7 +310,7 @@ private:
         JSValue &m_targetObject;
     };
 
-    static int interruptor(JSRuntime *rt, void *opaqueEngine);
+    static int interruptor(JSContext *ctx, void *opaqueEngine);
 
     JsException checkAndClearException(const CodeLocation &fallbackLocation) const;
 

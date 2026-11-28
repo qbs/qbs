@@ -969,7 +969,7 @@ void ScriptEngine::cancel()
     m_canceling = true;
 }
 
-int ScriptEngine::interruptor(JSRuntime *, void *opaqueEngine)
+int ScriptEngine::interruptor(JSContext *, void *opaqueEngine)
 {
     const auto engine = reinterpret_cast<ScriptEngine *>(opaqueEngine);
     if (engine->m_canceling) {
