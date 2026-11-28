@@ -176,9 +176,9 @@ jobs:
             suffix: 'macos-arm64',
             }
         - {
-            name: 'Build on macOS (CMake, x64)',
-            runner: 'macos-26-intel',
-            profile: 'xcode_26_6-macosx-x86_64',
+            name: 'Build on macOS (CMake, arm64)',
+            runner: 'macos-26',
+            profile: 'none',
             toolchain: 'clang_64',
             script: './scripts/build-qbs-with-cmake.sh',
             options: '',
