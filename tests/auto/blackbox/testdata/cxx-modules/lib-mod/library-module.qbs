@@ -6,7 +6,8 @@ Project {
                 || (qbs.toolchainType === "gcc" && cpp.compilerVersionMajor >= 11)
                 // TODO: investigate why MinGW 11 fails
                 || (qbs.toolchainType === "mingw" && cpp.compilerVersionMajor >= 13)
-                || (qbs.toolchainType === "clang" && cpp.compilerVersionMajor >= 16)) {
+                || (qbs.toolchainType === "clang" && cpp.compilerVersionMajor >= 16)
+                || (qbs.toolchainType === "emscripten")) {
                 return true;
             }
             console.info("Unsupported toolchainType " + qbs.toolchainType);
@@ -29,6 +30,7 @@ Project {
             || (qbs.toolchainType === "gcc" && cpp.compilerVersionMajor >= 11)
             || (qbs.toolchainType === "mingw" && cpp.compilerVersionMajor >= 13)
             || (qbs.toolchainType === "clang" && cpp.compilerVersionMajor >= 16)
+            || (qbs.toolchainType === "emscripten")
         consoleApplication: true
         name: "app"
         Depends { name: "lib" }

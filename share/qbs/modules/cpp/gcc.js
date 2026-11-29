@@ -593,6 +593,10 @@ function configFlags(config, isDriver) {
     return args;
 }
 
+function supportsClangModules(toolchain) {
+    return toolchain.includes("clang") || toolchain.includes("emscripten");
+}
+
 function languageTagFromFileExtension(toolchain, fileName) {
     var i = fileName.lastIndexOf('.');
     if (i === -1)
@@ -609,9 +613,9 @@ function languageTagFromFileExtension(toolchain, fileName) {
         "s"     : "asm",
         "S"     : "asm_cpp"
     };
-    if (!toolchain.includes("clang")) {
+    if (!toolchain.includes("clang"))
         m["sx"] = "asm_cpp"; // clang does NOT recognize .sx
-    } else {
+    if (supportsClangModules(toolchain)) {
         Object.assign(m, {
             "cppm": "cppm",
             "ccm" : "cppm",
@@ -849,7 +853,7 @@ function compilerFlags(project, product, outputs, input, output, explicitlyDepen
     if (opt === 'none')
         args.push('-O0');
     if (input.cpp.forceUseCxxModules) {
-        if (!product.qbs.toolchain.includes("clang"))
+        if (!supportsClangModules(product.qbs.toolchain))
             args.push('-fmodules-ts')
     }
 
@@ -865,7 +869,7 @@ function compilerFlags(project, product, outputs, input, output, explicitlyDepen
 
     var moduleMap = Cpp.getModuleMapArtifact(input, product);
     if (moduleMap) {
-        const moduleMapperFlag = product.qbs.toolchain.includes("clang")
+        const moduleMapperFlag = supportsClangModules(product.qbs.toolchain)
             ? "@" // clang uses response file with the list of flags
             : "-fmodule-mapper="; // gcc uses file with special syntax
         args.push(moduleMapperFlag + moduleMap.filePath);
@@ -1031,7 +1035,7 @@ function languageName(fileTag, toolchain) {
     else if (fileTag === 'cpp')
         return 'c++';
     else if (fileTag === 'cppm') {
-        if (toolchain && toolchain.includes("clang") && !toolchain.includes("msvc"))
+        if (toolchain && supportsClangModules(toolchain) && !toolchain.includes("msvc"))
             return 'c++-module';
         return 'c++';
     }
@@ -1896,7 +1900,7 @@ function configureStdModules() {
         "../../c++/libc++.modules.json",
     ];
     var stdlib = _cxxStandardLibrary;
-    if (!stdlib && !_toolchain.includes("clang"))
+    if (!stdlib && !supportsClangModules(_toolchain))
         stdlib = "libstdc++";
 
     if (stdlib === "libc++")

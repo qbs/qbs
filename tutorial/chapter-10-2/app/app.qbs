@@ -3,6 +3,7 @@ CppApplication {
         || (qbs.toolchainType === "gcc" && cpp.compilerVersionMajor >= 11)
         || (qbs.toolchainType === "mingw" && cpp.compilerVersionMajor >= 13)
         || (qbs.toolchainType === "clang" && cpp.compilerVersionMajor >= 16)
+        || (qbs.toolchainType === "emscripten")
     consoleApplication: true
     name: "app"
 

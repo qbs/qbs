@@ -7,7 +7,7 @@ StaticLibrary {
     cpp.forceUseImportStd: true
     cpp.forceUseImportStdCompat: useStdCompat
     Properties {
-        condition: qbs.toolchainType === "clang"
+        condition: qbs.toolchainType === "clang" || qbs.toolchainType === "emscripten"
         cpp.cxxFlags: ["-Wno-reserved-module-identifier"]
         cpp.cxxStandardLibrary: "libc++"
     }

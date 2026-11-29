@@ -24,7 +24,7 @@ Project {
         cpp.cxxLanguageVersion: "c++23"
         //![0]
         Properties {
-            condition: qbs.toolchainType === "clang"
+            condition: qbs.toolchainType === "clang" || qbs.toolchainType === "emscripten"
             cpp.cxxFlags: ["-Wno-reserved-module-identifier"]
             cpp.cxxStandardLibrary: "libc++"
         }

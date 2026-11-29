@@ -287,9 +287,9 @@ CppModule {
         return env;
     }
 
-    compiledModuleSuffix: qbs.toolchain.includes("clang") ? ".pcm" : ".gcm"
-    moduleOutputFlag: qbs.toolchain.includes("clang") ? "-fmodule-output=" : "%module% "
-    moduleFileFlag: qbs.toolchain.includes("clang") ? "-fmodule-file=%module%=" : "%module% "
+    compiledModuleSuffix: Gcc.supportsClangModules(qbs.toolchain) ? ".pcm" : ".gcm"
+    moduleOutputFlag: Gcc.supportsClangModules(qbs.toolchain) ? "-fmodule-output=" : "%module% "
+    moduleFileFlag: Gcc.supportsClangModules(qbs.toolchain) ? "-fmodule-file=%module%=" : "%module% "
 
     exceptionHandlingModel: {
         if (qbs.toolchain.includes("mingw")) {
