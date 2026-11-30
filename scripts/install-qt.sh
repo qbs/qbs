@@ -73,8 +73,8 @@ Options
         windows_x86. Auto-detected by default.
 
   --target <target-platform>
-        The desired target platform. Can be one of desktop, android, ios.
-        The default value is desktop.
+        The desired target platform. Can be one of desktop, android, ios,
+        wasm. The default value is desktop.
 
   --toolchain <toolchain-type>
         The toolchain that has been used to build the binaries.
@@ -99,6 +99,10 @@ Options
                     any, android_armv7, android_arm64_v8a
                 desktop
                     win64_mingw73, win64_msvc2017_64 (default)
+
+            all_os (used automatically for --target wasm, Qt >= 6.7)
+                wasm
+                    wasm_singlethread, wasm_multithread
 
   --version <version>
         The desired Qt version. Currently supported are all versions
@@ -281,7 +285,14 @@ DOWNLOAD_DIR=`mktemp -d 2>/dev/null || mktemp -d -t 'install-qt'`
 #
 function compute_url(){
     local COMPONENT=$1
-    local BASE_URL="${MIRROR}/online/qtsdkrepository/${HOST_OS}/${TARGET_PLATFORM}"
+    # Qt >= 6.7.0 moved WASM packages from <host>/desktop (or <host>/wasm)
+    # to the shared all_os/wasm tree:
+    #   https://download.qt.io/online/qtsdkrepository/all_os/wasm/
+    local REPO_HOST="${HOST_OS}"
+    if [[ "${TARGET_PLATFORM}" == "wasm" ]]; then
+        REPO_HOST="all_os"
+    fi
+    local BASE_URL="${MIRROR}/online/qtsdkrepository/${REPO_HOST}/${TARGET_PLATFORM}"
     local ANDROID_ARCH=$(echo ${TOOLCHAIN##android_})
     local REMOTE_PATH=
     local REMOTE_BASE=
@@ -319,6 +330,11 @@ function compute_url(){
             "qt6_${VERSION//./}/qt6_${VERSION//./}_${WIN_TOOLCHAIN_DIR}/qt.qt6.${VERSION//./}.${TOOLCHAIN}"
             # qt6_6110/qt6_6110_msvc2022_64/qt.qt6.6110.addons.qt5compat.win64_msvc2022_64/
             "qt6_${VERSION//./}/qt6_${VERSION//./}_${WIN_TOOLCHAIN_DIR}/qt.qt6.${VERSION//./}.addons.${COMPONENT}.${TOOLCHAIN}"
+            # WASM repository format (>=6.8.0 under all_os/wasm)
+            # qt6_680/qt6_680_wasm_multithread/qt.qt6.680.wasm_multithread/
+            "qt6_${VERSION//./}/qt6_${VERSION//./}_${TOOLCHAIN}/qt.qt6.${VERSION//./}.${TOOLCHAIN}"
+            # qt6_680/qt6_680_wasm_multithread/qt.qt6.680.addons.qt5compat.wasm_multithread/
+            "qt6_${VERSION//./}/qt6_${VERSION//./}_${TOOLCHAIN}/qt.qt6.${VERSION//./}.addons.${COMPONENT}.${TOOLCHAIN}"
             # New repository format (>=6.8.0)
             # qt6_680/qt6_680/qt.qt6.680.clang_64/6.8.3-0-*qtbase-*.7z
             "qt6_${VERSION//./}/qt6_${VERSION//./}/qt.qt6.${VERSION//./}.${TOOLCHAIN}"
@@ -328,6 +344,13 @@ function compute_url(){
             "qt6_${VERSION//./}/qt6_${VERSION//./}/qt.qt6.${VERSION//./}.addons.${COMPONENT}.${TOOLCHAIN}"
             # qt6_680/qt6_680/qt.qt6.680.addons.qt5compat.linux_gcc_64/6.8.3-0-*.7z
             "qt6_${VERSION//./}/qt6_${VERSION//./}/qt.qt6.${VERSION//./}.addons.${COMPONENT}.${HOST_OS_NAME}_${TOOLCHAIN}"
+            # WASM repository format (6.7.x under all_os/wasm)
+            # qt6_673_wasm_multithread/qt.qt6.673.wasm_multithread/
+            "qt6_${VERSION//./}_${TOOLCHAIN}/qt.qt6.${VERSION//./}.${TOOLCHAIN}"
+            # qt6_673_wasm_multithread/qt.qt6.673.qt5compat.wasm_multithread/
+            "qt6_${VERSION//./}_${TOOLCHAIN}/qt.qt6.${VERSION//./}.${COMPONENT}.${TOOLCHAIN}"
+            # qt6_673_wasm_multithread/qt.qt6.673.addons.qtscxml.wasm_multithread/
+            "qt6_${VERSION//./}_${TOOLCHAIN}/qt.qt6.${VERSION//./}.addons.${COMPONENT}.${TOOLCHAIN}"
             # New repository format (>=6.0.0)
             "qt6_${VERSION//./}/qt.qt6.${VERSION//./}.${TOOLCHAIN}"
             "qt6_${VERSION//./}/qt.qt6.${VERSION//./}.${HOST_OS_NAME}_${TOOLCHAIN}"
