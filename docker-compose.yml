@@ -101,13 +101,13 @@ services:
   resolute-qt6-wasm:
     << : *linux
     hostname: resolute-qt6-wasm
-    image: ${DOCKER_USER:-qbsbuild}/qbsdev:resolute-qt6-wasm-6.7.3-0
+    image: ${DOCKER_USER:-qbsbuild}/qbsdev:resolute-qt6-wasm-6.12.1-0
     build:
       dockerfile: docker/resolute/test-qt6-wasm.Dockerfile
       context: .
       args:
-        QT_VERSION: 6.7.3
-        EMSCRIPTEN_VERSION: 3.1.50
+        QT_VERSION: 6.12.1
+        EMSCRIPTEN_VERSION: 5.0.5
 
   leap:
     << : *linux

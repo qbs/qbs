@@ -60,7 +60,12 @@ RUN curl -L https://github.com/emscripten-core/emsdk/archive/refs/heads/main.zip
     ./emsdk activate ${EMSCRIPTEN_VERSION}
 
 ENV EMSDK=/emsdk \
+    EM_CACHE=/tmp/emscripten-cache \
     PATH="/emsdk:/emsdk/upstream/emscripten:/emsdk/node/18.20.3_64bit/bin:${PATH}"
+
+RUN mkdir -p /tmp/emscripten-cache && \
+    cp -a /emsdk/upstream/emscripten/cache/. /tmp/emscripten-cache/ && \
+    chmod -R a+rwX /tmp/emscripten-cache
 
 #
 # Install Qt for Wasm
