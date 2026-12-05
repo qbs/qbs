@@ -52,6 +52,7 @@ private slots:
     void nsisCodesign_data();
     void standaloneCodesign();
     void standaloneCodesign_data();
+    void visualStudioGenerate();
     void wix();
     void wixCodesign();
     void wixCodesign_data();

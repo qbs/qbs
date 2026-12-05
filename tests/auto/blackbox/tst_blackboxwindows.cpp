@@ -37,6 +37,8 @@
 #include <tools/qttools.h>
 
 #include <QtCore/qdir.h>
+#include <QtCore/qfileinfo.h>
+#include <QtCore/qprocess.h>
 #include <QtCore/qregularexpression.h>
 
 using qbs::Internal::HostOsInfo;
@@ -524,6 +526,77 @@ void TestBlackboxWindows::wixDependencies()
     QVERIFY2(m_qbsStdout.contains("compiling QbsSetup.wxs"), m_qbsStdout);
     QVERIFY2(m_qbsStdout.contains("linking qbs.msi"), m_qbsStdout);
     QVERIFY(regularFileExists(relativeBuildDir() + "/qbs.msi"));
+}
+
+void TestBlackboxWindows::visualStudioGenerate()
+{
+    QDir::setCurrent(testDataDir + "/visualstudio-generate");
+    rmDirR(relativeBuildDir());
+
+    QCOMPARE(
+        runQbs(QbsRunParameters(
+            QStringLiteral("resolve"), {QStringLiteral("-f"), QStringLiteral("find-msbuild.qbs")})),
+        0);
+    const auto probeData = extractDelimitedJson(m_qbsStdout);
+    QVERIFY2(probeData, m_qbsStdout.constData());
+
+    const bool crossCompiling = probeData->value(QStringLiteral("crossCompiling")).toBool();
+    const QString architecture = probeData->value(QStringLiteral("architecture")).toString();
+    const QString platform = probeData->value(QStringLiteral("platform")).toString();
+    if (platform.isEmpty())
+        QSKIP("Unsupported architecture for Visual Studio generator test");
+
+    QString msbuild = findExecutable({"MSBuild", "msbuild"});
+    if (msbuild.isEmpty())
+        msbuild = probeData->value(QStringLiteral("msbuildPath")).toString();
+    if (msbuild.isEmpty())
+        QSKIP("msbuild not found");
+
+    rmDirR(relativeBuildDir());
+
+    // Pass architecture explicitly so it lands in projectConfiguration; the VS generator
+    // reads it from there when emitting solution/vcxproj platforms.
+    QbsRunParameters gen;
+    gen.command = QStringLiteral("generate");
+    gen.arguments << QStringLiteral("-g") << QStringLiteral("visualstudio2022")
+                  << QStringLiteral("-f") << QStringLiteral("visualstudio-generate.qbs")
+                  << (QStringLiteral("qbs.architecture:") + architecture);
+    QCOMPARE(runQbs(gen), 0);
+
+    QVERIFY(regularFileExists(QStringLiteral("visualstudio-generate.sln")));
+    QVERIFY(regularFileExists(QStringLiteral("app.vcxproj")));
+
+    // Build the product project directly. Building the .sln also runs qbs-generate,
+    // which regenerates mid-build. SolutionDir is required for qbs*.props imports.
+    const QString solutionDir = QDir::toNativeSeparators(QDir::currentPath() + QLatin1Char('/'));
+    QProcess build;
+    build.setWorkingDirectory(QDir::currentPath());
+    build.start(
+        msbuild,
+        {QStringLiteral("app.vcxproj"),
+         QStringLiteral("/m"),
+         QStringLiteral("/p:Configuration=default"),
+         QStringLiteral("/p:Platform=") + platform,
+         QStringLiteral("/p:SolutionDir=") + solutionDir});
+    QVERIFY2(
+        build.waitForStarted(300000) && build.waitForFinished(300000),
+        qPrintable(build.errorString()));
+    const QByteArray buildOutput = build.readAllStandardOutput() + build.readAllStandardError();
+    QVERIFY2(
+        build.exitStatus() == QProcess::NormalExit && build.exitCode() == 0,
+        buildOutput.constData());
+
+    const QString appPath = relativeProductBuildDir(QStringLiteral("app"))
+                            + QStringLiteral("/app.exe");
+    QVERIFY2(regularFileExists(appPath), qPrintable(appPath));
+
+    if (!crossCompiling) {
+        QProcess app;
+        app.start(QFileInfo(appPath).absoluteFilePath(), QStringList());
+        QVERIFY(waitForProcessSuccess(app));
+        const QByteArray appStdout = app.readAllStandardOutput();
+        QVERIFY2(appStdout.contains("visualstudio-generate ok"), appStdout.constData());
+    }
 }
 
 QTEST_MAIN(TestBlackboxWindows)
