@@ -30,9 +30,12 @@
 
 #include "../shared.h"
 
+#include <QtCore/qjsonobject.h>
 #include <QtCore/qmap.h>
 #include <QtCore/qprocess.h>
 #include <QtCore/qstringlist.h>
+
+#include <optional>
 
 class QbsRunParameters
 {
@@ -101,6 +104,12 @@ protected:
     static QByteArray unifiedLineEndings(const QByteArray &ba);
     static void sanitizeOutput(QByteArray *ba);
     static void ccp(const QString &sourceDirPath, const QString &targetDirPath);
+    // Extracts payload from console.info(marker + payload + marker) in qbs output.
+    static QString extractDelimitedValue(
+        const QByteArray &output, const QString &marker = QStringLiteral("---"));
+    // Same as extractDelimitedValue(), then parses the payload as a JSON object.
+    static std::optional<QJsonObject> extractDelimitedJson(
+        const QByteArray &output, const QString &marker = QStringLiteral("---"));
     QMap<QString, QString> findJdkTools(int *status);
     static qbs::Version qmakeVersion(const QString &qmakeFilePath);
     static qbs::Version conanVersion(const QString &conanFilePath);

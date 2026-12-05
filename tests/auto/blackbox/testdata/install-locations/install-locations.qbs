@@ -17,7 +17,7 @@ Project {
         } else {
             toolchain = "unix";
         }
-        console.info("===toolchain:" + toolchain + "===");
+        console.info("===" + toolchain + "===");
     }
     CppApplication {
         name: "theapp"

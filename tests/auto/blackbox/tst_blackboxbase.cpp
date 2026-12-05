@@ -37,6 +37,8 @@
 
 #include <QtCore/qdiriterator.h>
 #include <QtCore/qjsondocument.h>
+#include <QtCore/qjsonobject.h>
+#include <QtCore/qregularexpression.h>
 #include <QtCore/qtemporarydir.h>
 
 using qbs::Internal::HostOsInfo;
@@ -236,6 +238,32 @@ QString TestBlackboxBase::findExecutable(const QStringList &fileNames)
         }
     }
     return {};
+}
+
+QString TestBlackboxBase::extractDelimitedValue(const QByteArray &output, const QString &marker)
+{
+    const QString escapedMarker = QRegularExpression::escape(marker);
+    const QString patternString = QStringLiteral(".*%1(.*)%1.*").arg(escapedMarker);
+    const QRegularExpression pattern(
+        QRegularExpression::anchoredPattern(patternString),
+        QRegularExpression::DotMatchesEverythingOption);
+    const QRegularExpressionMatch match = pattern.match(QString::fromLocal8Bit(output));
+    if (!match.hasMatch())
+        return {};
+    return match.captured(1);
+}
+
+std::optional<QJsonObject> TestBlackboxBase::extractDelimitedJson(
+    const QByteArray &output, const QString &marker)
+{
+    const QString jsonString = extractDelimitedValue(output, marker);
+    if (jsonString.isEmpty())
+        return std::nullopt;
+    QJsonParseError error{};
+    const QJsonDocument doc = QJsonDocument::fromJson(jsonString.toUtf8(), &error);
+    if (error.error != QJsonParseError::NoError || !doc.isObject())
+        return std::nullopt;
+    return doc.object();
 }
 
 QMap<QString, QString> TestBlackboxBase::findJdkTools(int *status)

@@ -1332,13 +1332,8 @@ void TestBlackbox::discardUnusedData()
     QCOMPARE(runQbs(params), 0);
     QVERIFY2(m_qbsStdout.contains("is Darwin"), m_qbsStdout.constData());
     const bool isDarwin = m_qbsStdout.contains("is Darwin: true");
-    const QString output = QString::fromLocal8Bit(m_qbsStdout);
-    const QRegularExpression pattern(QRegularExpression::anchoredPattern(".*---(.*)---.*"),
-                                     QRegularExpression::DotMatchesEverythingOption);
-    const QRegularExpressionMatch match = pattern.match(output);
-    QVERIFY2(match.hasMatch(), qPrintable(output));
-    QCOMPARE(match.lastCapturedIndex(), 1);
-    const QString nmPath = match.captured(1);
+    const QString nmPath = extractDelimitedValue(m_qbsStdout);
+    QVERIFY2(!nmPath.isEmpty(), m_qbsStdout.constData());
     if (!QFile::exists(nmPath))
         QSKIP("Cannot check for symbol presence: No nm found.");
     QProcess nm;
@@ -1896,13 +1891,8 @@ void TestBlackbox::versionScript()
         QSKIP("version script test only applies to Linux");
     QVERIFY(isLinuxGcc);
     QCOMPARE(runQbs(QbsRunParameters(QStringList("-q"))), 0);
-    const QString output = QString::fromLocal8Bit(m_qbsStderr);
-    const QRegularExpression pattern(QRegularExpression::anchoredPattern(".*---(.*)---.*"),
-                                     QRegularExpression::DotMatchesEverythingOption);
-    const QRegularExpressionMatch match = pattern.match(output);
-    QVERIFY2(match.hasMatch(), qPrintable(output));
-    QCOMPARE(pattern.captureCount(), 1);
-    const QString nmPath = match.captured(1);
+    const QString nmPath = extractDelimitedValue(m_qbsStderr);
+    QVERIFY2(!nmPath.isEmpty(), m_qbsStderr.constData());
     if (!QFile::exists(nmPath))
         QSKIP("Cannot check for symbol presence: No nm found.");
     QProcess nm;
@@ -3122,13 +3112,8 @@ void TestBlackbox::rpathlinkDeduplication()
     QVERIFY2(useRPathLink || dontUseRPathLink, m_qbsStdout);
     if (dontUseRPathLink)
         QSKIP("Only applies to toolchains that support rPathLink");
-    const QString output = QString::fromLocal8Bit(m_qbsStdout);
-    const QRegularExpression pattern(QRegularExpression::anchoredPattern(".*===(.*)===.*"),
-                                     QRegularExpression::DotMatchesEverythingOption);
-    const QRegularExpressionMatch match = pattern.match(output);
-    QVERIFY2(match.hasMatch(), qPrintable(output));
-    QCOMPARE(pattern.captureCount(), 1);
-    const QString linkFlag = match.captured(1);
+    const QString linkFlag = extractDelimitedValue(m_qbsStdout, QStringLiteral("==="));
+    QVERIFY2(!linkFlag.isEmpty(), m_qbsStdout.constData());
 
     QbsRunParameters buildParams;
     buildParams.arguments = QStringList({"--command-echo-mode", "command-line"});
@@ -5176,16 +5161,8 @@ void TestBlackbox::exportsCMake()
     rmDirR(relativeBuildDir());
     QbsRunParameters findCMakeParams("resolve", {"-f", "find-cmake.qbs"});
     QCOMPARE(runQbs(findCMakeParams), 0);
-    const QString output = QString::fromLocal8Bit(m_qbsStdout);
-    const QRegularExpression pattern(
-        QRegularExpression::anchoredPattern(".*---(.*)---.*"),
-        QRegularExpression::DotMatchesEverythingOption);
-    const QRegularExpressionMatch match = pattern.match(output);
-    QVERIFY2(match.hasMatch(), qPrintable(output));
-    QCOMPARE(pattern.captureCount(), 1);
-    const QString jsonString = match.captured(1);
-    const QJsonDocument jsonDoc = QJsonDocument::fromJson(jsonString.toUtf8());
-    const QJsonObject jsonData = jsonDoc.object();
+    const auto jsonData = extractDelimitedJson(m_qbsStdout);
+    QVERIFY2(jsonData, m_qbsStdout.constData());
 
     rmDirR(relativeBuildDir());
     const QStringList exporterArgs{"-f", "exports-cmake.qbs"};
@@ -5193,27 +5170,27 @@ void TestBlackbox::exportsCMake()
     exporterRunParams.arguments << arguments;
     QCOMPARE(runQbs(exporterRunParams), 0);
 
-    if (!jsonData.value(u"cmakeFound").toBool()) {
+    if (!jsonData->value(u"cmakeFound").toBool()) {
         QSKIP("cmake is not installed");
         return;
     }
 
-    if (jsonData.value(u"crossCompiling").toBool()) {
+    if (jsonData->value(u"crossCompiling").toBool()) {
         QSKIP("test is not applicable with cross-compile toolchains");
         return;
     }
 
-    const auto cmakeFilePath = jsonData.value(u"cmakeFilePath").toString();
+    const auto cmakeFilePath = jsonData->value(u"cmakeFilePath").toString();
     QVERIFY(!cmakeFilePath.isEmpty());
 
-    const auto generator = jsonData.value(u"generator").toString();
+    const auto generator = jsonData->value(u"generator").toString();
     if (generator.isEmpty()) {
         QSKIP("cannot detect cmake generator");
         return;
     }
 
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
-    const auto buildEnv = jsonData.value(u"buildEnv").toObject();
+    const auto buildEnv = jsonData->value(u"buildEnv").toObject();
     for (auto it = buildEnv.begin(), end = buildEnv.end(); it != end; ++it) {
         if (it.key() == "PATH") {
             auto paths = it.value().toString().split(HostOsInfo::pathListSeparator());
@@ -5224,7 +5201,7 @@ void TestBlackbox::exportsCMake()
         }
     }
 
-    const auto installPrefix = jsonData.value(u"installPrefix").toString();
+    const auto installPrefix = jsonData->value(u"installPrefix").toString();
     const auto cmakePrefixPath = QFileInfo(relativeBuildDir()).absoluteFilePath() + "/install-root/"
                                  + installPrefix + "/lib/cmake";
     const auto sourceDirectory = testDataDir + "/exports-cmake/cmake";
@@ -5533,15 +5510,9 @@ void TestBlackbox::installLocations()
     QCOMPARE(runQbs(params), 0);
 
     // Extract toolchain name from console output
-    const QString output = QString::fromLocal8Bit(m_qbsStdout);
-    const QRegularExpression pattern(
-        QRegularExpression::anchoredPattern(".*===toolchain:(.*)===.*"),
-        QRegularExpression::DotMatchesEverythingOption);
-    const QRegularExpressionMatch match = pattern.match(output);
-    QVERIFY2(match.hasMatch(), qPrintable(output));
-    QCOMPARE(pattern.captureCount(), 1);
-    const QString toolchain = match.captured(1);
-    QVERIFY2(toolchain != "unknown", qPrintable(output));
+    const QString toolchain = extractDelimitedValue(m_qbsStdout, QStringLiteral("==="));
+    QVERIFY2(!toolchain.isEmpty(), m_qbsStdout.constData());
+    QVERIFY2(toolchain != "unknown", m_qbsStdout.constData());
 
     if (testCase != "default") {
         const QString binDir = "bindir";
@@ -6598,13 +6569,8 @@ void TestBlackbox::linkerScripts()
 
     runParams.command = "build";
     QCOMPARE(runQbs(runParams), 0);
-    const QString output = QString::fromLocal8Bit(m_qbsStderr);
-    const QRegularExpression pattern(QRegularExpression::anchoredPattern(".*---(.*)---.*"),
-                                     QRegularExpression::DotMatchesEverythingOption);
-    const QRegularExpressionMatch match = pattern.match(output);
-    QVERIFY2(match.hasMatch(), qPrintable(output));
-    QCOMPARE(pattern.captureCount(), 1);
-    const QString nmPath = match.captured(1);
+    const QString nmPath = extractDelimitedValue(m_qbsStderr);
+    QVERIFY2(!nmPath.isEmpty(), m_qbsStderr.constData());
     if (!QFile::exists(nmPath))
         QSKIP("Cannot check for symbol presence: No nm found.");
 
