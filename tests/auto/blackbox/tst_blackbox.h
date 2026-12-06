@@ -101,6 +101,7 @@ private slots:
     void cxxModules_data();
     void cxxModules();
     void cxxModulesChangesTracking();
+    void cxxModulesImportAdded();
     void dateProperty();
     void dependenciesProperty();
     void dependencyScanningLoop();
