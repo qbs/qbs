@@ -156,20 +156,9 @@ CppModule {
     }
 
     Rule {
-        name: "module map generator"
-        condition: forceUseCxxModules
-        inputs: ["cppm", "cpp"]
-        auxiliaryInputs: "moduleinfo"
-        auxiliaryInputsFromDependencies: ["moduleinfo", "compiled-module"]
-        outputFileTags: "modulemap"
-        outputArtifacts: Cpp.moduleMapArtifacts(input)
-        prepare: Cpp.prepareModuleMap(input, output, product)
-    }
-
-    Rule {
         name: "cpp_compiler"
         inputs: ["cpp", "cppm", "c"]
-        auxiliaryInputs: ["hpp", "moduleinfo", "modulemap"]
+        auxiliaryInputs: ["hpp", "moduleinfo"]
         auxiliaryInputsFromDependencies: ["hpp", "moduleinfo"]
         explicitlyDependsOn: ["c_pch", "cpp_pch"]
         outputFileTags: Cpp.compilerOutputTags(generateCompilerListingFiles, /*withCxxModules*/ true)

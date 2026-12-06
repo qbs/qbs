@@ -2443,7 +2443,6 @@ void TestBlackbox::cxxModulesImportAdded()
     REPLACE_IN_FILE("user.cppm", "export module user;", "export module user;\nimport dep;");
     REPLACE_IN_FILE("user.cppm", "export int value()", "export Dep value()");
     REPLACE_IN_FILE("user.cppm", "return 1;", "return fromDep();");
-    QEXPECT_FAIL("", "module map is not regenerated when a dependency's imports change", Continue);
     QCOMPARE(runQbs(QbsRunParameters{"build"}), 0);
     QVERIFY2(m_qbsStdout.contains("compiling main.cpp"), m_qbsStdout.constData());
 }
