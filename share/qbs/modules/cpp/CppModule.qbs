@@ -448,7 +448,8 @@ Module {
         condition: stdModulesFiles !== undefined
                 && (forceUseImportStd || forceUseImportStdCompat)
         files: stdModulesFiles
-        fileTags: "cppm"
+        fileTags: ["cppm"]
+        overrideTags: true
     }
 
     Scanner {
