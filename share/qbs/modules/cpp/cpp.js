@@ -91,7 +91,7 @@ function compilerOutputTags(withListingFiles, withCxxModules) {
     if (withListingFiles)
         tags.push("lst");
     if (withCxxModules)
-        tags.push("compiled-module");
+        tags = tags.concat(["compiled-module", "modulemap", "moduleinfo"]);
     return tags;
 }
 
@@ -180,45 +180,6 @@ function cxxModuleInformation(input) {
     };
 }
 
-function moduleInfoArtifacts(input)
-{
-    var moduleInformation = cxxModuleInformation(input);
-    const moduleName = moduleInformation.providesModule;
-    if (!moduleName)
-        throw "No module interface in '" + input.filePath + "', which has 'cppm' tag.";
-
-    const moduleBaseName = moduleName.replace(':', '-');
-    return [{
-        filePath: FileInfo.joinPaths("cxx-modules", moduleBaseName + input.cpp.moduleInfoSuffix),
-        fileTags: ["moduleinfo"],
-    }];
-}
-
-function moduleMapArtifacts(input)
-{
-    var moduleInformation = cxxModuleInformation(input);
-    if (moduleInformation.providesModule || moduleInformation.requiresModules.length > 0) {
-        return [{
-            filePath: FileInfo.joinPaths(Utilities.getHash(input.baseDir),
-                                         input.fileName + input.cpp.moduleMapSuffix),
-            fileTags: ["modulemap"],
-        }];
-    }
-    return [];
-}
-
-function getModuleMapArtifact(sourceArtifact, product)
-{
-    if (!product.cpp.forceUseCxxModules)
-        return undefined;
-    var moduleMaps = product.artifacts.modulemap || [];
-    for (var i = 0; i < moduleMaps.length; ++i) {
-        var mapArtifact = moduleMaps[i];
-        if (mapArtifact.completeBaseName === sourceArtifact.fileName)
-            return mapArtifact;
-    }
-}
-
 function cxxModulesArtifacts(input) {
     var artifacts = [];
     if (input.cpp.forceUseCxxModules === false)
@@ -234,17 +195,31 @@ function cxxModulesArtifacts(input) {
 
     var moduleInformation = cxxModuleInformation(input);
 
+    if (moduleInformation.providesModule || moduleInformation.requiresModules.length > 0) {
+        artifacts.push({
+            filePath: FileInfo.joinPaths(Utilities.getHash(input.baseDir),
+                                         input.fileName + input.cpp.moduleMapSuffix),
+            fileTags: ["modulemap"],
+        })
+    }
     if (input.fileTags.includes("cppm")) {
-        const moduleName = moduleInformation.providesModule;
+        const moduleName = moduleInformation.providesModule
+            ? moduleInformation.providesModule : undefined;
         if (moduleName) {
             const moduleFileName = moduleName.replace(':', '-');
             artifacts.push({
                 filePath: FileInfo.joinPaths("cxx-modules", moduleFileName + product.cpp.compiledModuleSuffix),
                 fileTags: ["compiled-module"],
-            });
+            })
+            artifacts.push({
+                filePath: FileInfo.joinPaths("cxx-modules", moduleFileName + product.cpp.moduleInfoSuffix),
+                fileTags: ["moduleinfo"],
+            })
+        } else {
+            console.warn("File '" + input.fileName + "' has 'cppm' tag, but does not "
+                + "provide a module interface unit or partition");
         }
     }
-
     return artifacts;
 }
 
@@ -619,20 +594,25 @@ function supportsArchitecture(architecture, knownArchitectures) {
     return false;
 }
 
-function prepareModuleInfo(input, output, product) {
-    var command = new JavaScriptCommand();
-    command.description = "generating module info for " + input.fileName;
-    command.highlight = "filegen";
+function prepareModuleInfo(moduleInformation, input, output, product) {
+    var command = new JavaScriptCommand()
+    command.moduleInformation = moduleInformation
+    command.outPath = output.filePath
+    command.description = "generating module info for " + input.fileName
+    command.highlight = "filegen"
+
     command.sourceCode = function() {
-        var file = new TextFile(output.filePath, TextFile.WriteOnly);
-        file.write(JSON.stringify(cxxModuleInformation(input), undefined, 4));
+        var file = new TextFile(outPath, TextFile.WriteOnly);
+        file.write(JSON.stringify(moduleInformation, undefined, 4));
         file.close();
     }
+
     return command;
 }
 
-function prepareModuleMap(input, output, product) {
+function prepareModuleMap(moduleInformation, input, mm, product) {
     var modulesFromDeps = {};
+
     product.dependencies.forEach(function(dep){
         (dep.artifacts["compiled-module"] || []).forEach(function(a) {
             var moduleName = a.completeBaseName.replace('-', ':');
@@ -641,33 +621,39 @@ function prepareModuleMap(input, output, product) {
         });
     });
 
-    var generateModuleMap = new JavaScriptCommand();
-    generateModuleMap.outPath = output.filePath
+    var generateModuleMap = new JavaScriptCommand()
+    generateModuleMap.outPath = mm.filePath
+    generateModuleMap.moduleInformation = moduleInformation;
+    generateModuleMap.compiledModuleSuffix = product.cpp.compiledModuleSuffix;
+    generateModuleMap.moduleInfoSuffix = product.cpp.moduleInfoSuffix;
+    generateModuleMap.moduleOutputFlag = product.cpp.moduleOutputFlag;
+    generateModuleMap.moduleFileFlag = product.cpp.moduleFileFlag;
+    generateModuleMap.toolchain = product.qbs.toolchain;
+    generateModuleMap.toolchainType = product.qbs.toolchainType;
     generateModuleMap.modulesFromDeps = modulesFromDeps;
     generateModuleMap.description = "generating module map for " + input.fileName
     generateModuleMap.highlight = "filegen"
     generateModuleMap.sourceCode = function() {
         function moduleFileOption(moduleName) {
-            return product.cpp.moduleFileFlag.replace("%module%", moduleName);
+            return moduleFileFlag.replace("%module%", moduleName);
         }
         function moduleOutputOption(moduleName) {
-            return product.cpp.moduleOutputFlag.replace("%module%", moduleName);
+            return moduleOutputFlag.replace("%module%", moduleName);
         }
 
         var content = "";
-        if (product.qbs.toolchainType === "gcc" || product.qbs.toolchainType === "mingw")
+        if (toolchainType === "gcc" || toolchainType === "mingw")
             content += "$root .\n";
         const isModule = input.fileTags.includes("cppm");
         function modulePath(moduleName) {
             return FileInfo.joinPaths(
                 product.buildDirectory,
                 "cxx-modules",
-                moduleName.replace(':', "-") + product.cpp.compiledModuleSuffix);
+                moduleName.replace(':', "-") + compiledModuleSuffix);
         }
-        const moduleInformation = cxxModuleInformation(input);
         const providesModule = moduleInformation.providesModule
         if (isModule && providesModule !== undefined) {
-            if (product.qbs.toolchainType === "msvc") {
+            if (toolchainType === "msvc") {
                 if (moduleInformation.isInterfaceModule)
                     content += "-interface\n";
                 else
@@ -679,8 +665,8 @@ function prepareModuleMap(input, output, product) {
 
         function isHeaderImport(mod) {
             return mod.length > 2
-                && (mod[0] === '<' && mod[mod.length - 1] === '>'
-                    || mod[0] === '"' && mod[mod.length - 1] === '"')
+                && (mod[0] == '<' && mod[mod.length - 1] == '>'
+                    || mod[0] == '"' && mod[mod.length - 1] == '"')
         }
 
         function processImport(mod) {
@@ -690,8 +676,7 @@ function prepareModuleMap(input, output, product) {
 
                 function getModuleInfo(moduleFile) {
                     const moduleInfoPath = FileInfo.joinPaths(
-                        FileInfo.path(moduleFile), FileInfo.completeBaseName(moduleFile)
-                                             + product.cpp.moduleInfoSuffix);
+                        FileInfo.path(moduleFile), FileInfo.completeBaseName(moduleFile) + moduleInfoSuffix);
                     if (!File.exists(moduleInfoPath))
                         return {};
                     var file = new TextFile(moduleInfoPath, TextFile.ReadOnly);
@@ -705,8 +690,7 @@ function prepareModuleMap(input, output, product) {
                     const moduleInfo = getModuleInfo(moduleFile);
                     const requiresModules = moduleInfo['requiresModules'] || [];
                     requiresModules.forEach(function(importModule) {
-                        const importModuleFile = modulesFromDeps[importModule]
-                                               || modulePath(importModule);
+                        const importModuleFile = modulesFromDeps[importModule] || modulePath(importModule);
                         content += moduleFileOption(importModule) + importModuleFile + "\n";
                         processImportsRecursive(importModuleFile);
                     });
@@ -728,10 +712,34 @@ function prepareModuleMap(input, output, product) {
 
         // MinGW fails if file contains \r on Windows, so we use Unix line-endings on all platforms
         // and thus we use BinaryFile instead of TextFile here
-        var file = new BinaryFile(output.filePath, TextFile.WriteOnly);
+        var file = new BinaryFile(outPath, TextFile.WriteOnly);
         file.write(encode(content));
         file.close();
     }
 
     return generateModuleMap;
+}
+
+function prepareModules(project, product, inputs, outputs, input, output) {
+    var commands = [];
+
+    // module map is present for both cppm and regular cpp files if they use modules
+    const moduleMapOutputs = outputs["modulemap"];
+    if (moduleMapOutputs === undefined)
+        return commands;
+
+    const cppModuleMap = moduleMapOutputs[0];
+    if (cppModuleMap === undefined)
+        return commands;
+
+    const moduleInformation = cxxModuleInformation(input);
+
+    // module info json is present only for cppm
+    var cppModuleInfo = outputs["moduleinfo"];
+    if (cppModuleInfo)
+        commands.push(prepareModuleInfo(moduleInformation, input, cppModuleInfo[0], product));
+
+    commands.push(prepareModuleMap(moduleInformation, input, cppModuleMap, product));
+
+    return commands;
 }

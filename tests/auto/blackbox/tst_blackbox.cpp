@@ -2410,6 +2410,34 @@ void TestBlackbox::cxxModulesChangesTracking()
     QVERIFY2(checkContains({"a.cppm", "b.cppm", "c.cppm", "main.cpp"}), m_qbsStdout.constData());
 }
 
+void TestBlackbox::cxxModulesImportAdded()
+{
+    // user.cppm initially does not import dep, so main.cpp's module map only lists user.
+    // Adding "import dep" and returning Dep from value() rebuilds the user BMI and recompiles
+    // main.cpp. Clang and MSVC need dep on main.cpp's module map; GCC reads it from the BMI.
+    const QString sourceDir = testDataDir + "/cxx-modules/import-added";
+    const QString workDir = testDataDir + "/cxx-modules/import-added-work";
+    rmDirR(workDir);
+    QVERIFY(QDir().mkpath(workDir));
+    ccp(sourceDir, workDir);
+    QDir::setCurrent(workDir);
+
+    rmDirR(relativeBuildDir());
+    QCOMPARE(runQbs(QbsRunParameters{"resolve"}), 0);
+    if (m_qbsStdout.contains("Unsupported toolchainType"))
+        QSKIP("Modules are not supported for this toolchain");
+    if (m_qbsStdout.contains("toolchainType: gcc") || m_qbsStdout.contains("toolchainType: mingw"))
+        QSKIP("GCC reads transitive BMI paths from the CMI");
+    QCOMPARE(runQbs(QbsRunParameters{"build"}), 0);
+
+    WAIT_FOR_NEW_TIMESTAMP();
+    REPLACE_IN_FILE("user.cppm", "export module user;", "export module user;\nimport dep;");
+    REPLACE_IN_FILE("user.cppm", "export int value()", "export Dep value()");
+    REPLACE_IN_FILE("user.cppm", "return 1;", "return fromDep();");
+    QCOMPARE(runQbs(QbsRunParameters{"build"}), 0);
+    QVERIFY2(m_qbsStdout.contains("compiling main.cpp"), m_qbsStdout.constData());
+}
+
 void TestBlackbox::dateProperty()
 {
     QDir::setCurrent(testDataDir + "/date-property");
