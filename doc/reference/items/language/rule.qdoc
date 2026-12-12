@@ -200,12 +200,61 @@
 /*!
     \qmlproperty stringList Rule::auxiliaryInputs
 
-    A list of file tags. This rule will be dependent on (that is: applied after)
-    every other rule in the same product that (potentially) produces artifacts
-    that are compatible with the value of this property.
+    A list of file tags. This rule is applied after all other rules in the same product
+    that potentially produce artifacts with these tags and after their outputs are built.
 
     Unlike \l{inputs}, this property has no effect on the content of the
     \c inputs variable of the \l{prepare} script.
+
+    Unlike \l explicitlyDependsOn, artifacts matched by this property are not added to the
+    dependencies of this rule's output artifacts.
+
+    For example, the \l{Exporter.cmake} module writes the installed path of a library
+    into a CMake package file, which need not be updated when the library is rebuilt:
+
+    \code
+    Rule {
+        multiplex: true
+        requiresInputs: false
+        auxiliaryInputs: ["dynamiclibrary"]
+        Artifact {
+            filePath: product.targetName + "Config.cmake"
+            fileTags: ["Exporter.cmake.package"]
+        }
+        prepare: {
+            var cmd = new JavaScriptCommand();
+            cmd.sourceCode = function() {
+                var lib = (product.artifacts.dynamiclibrary || [])[0];
+                // Write the installed path of lib.
+            };
+            return [cmd];
+        }
+    }
+    \endcode
+
+    When the artifacts need to be attached to this rule's outputs, a \l Scanner can
+    be used. A compiler rule uses headers as auxiliary inputs, and the scanner attaches
+    those headers to the \c{"obj"} artifacts:
+
+    \code
+    Rule {
+        inputs: ["cpp"]
+        auxiliaryInputs: ["hpp"]
+        Artifact {
+            filePath: input.completeBaseName + ".o"
+            fileTags: ["obj"]
+        }
+        prepare: {
+            // Run the compiler on input.filePath.
+        }
+    }
+    Scanner {
+        inputs: ["cpp"]
+        scan: {
+            return scanCppFile(input.filePath);
+        }
+    }
+    \endcode
 
     \nodefaultvalue
 */
@@ -307,6 +356,24 @@
     The main difference between this property and \l inputs is that all matching artifacts
     are dependencies for all output artifacts, regardless of whether \l multiplex
     is true or not.
+
+    For example, the C++ compiler rule compiles source files. Every object file depends on the
+    precompiled header, and the prepare script passes it to the compiler:
+
+    \code
+    Rule {
+        inputs: ["cpp"]
+        explicitlyDependsOn: ["pch"]
+        Artifact {
+            filePath: input.completeBaseName + ".o"
+            fileTags: ["obj"]
+        }
+        prepare: {
+            var pch = explicitlyDependsOn["pch"];
+            // Pass the precompiled header to the compiler.
+        }
+    }
+    \endcode
 
     \nodefaultvalue
 */
