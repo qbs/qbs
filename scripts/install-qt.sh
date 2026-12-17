@@ -47,6 +47,7 @@ usage: install-qt [options] [components]
 Examples
   ./install-qt.sh --version 5.13.1 qtbase
   ./install-qt.sh --version 5.14.0 --target android --toolchain any qtbase
+  ./install-qt.sh --version 6.12.1 --target ios --toolchain ios_simulator_arm64 qtbase
 
 Positional arguments
   components
@@ -92,7 +93,8 @@ Options
                 desktop
                     clang_64 (default)
                 ios
-                    ios
+                    ios (Qt < 6.12)
+                    ios_device, ios_simulator_arm64, ios_simulator_x86_64 (Qt >= 6.12)
 
             windows_x86
                 android
@@ -313,7 +315,18 @@ function compute_url(){
         # Windows >=6.11.0: packages are split per toolchain under
         # qt6_6110/qt6_6110_msvc2022_64/ (win64_ prefix stripped from the dir name).
         local WIN_TOOLCHAIN_DIR=${TOOLCHAIN#win64_}
-        local REMOTE_BASES=(
+        # iOS >=6.12.0: device and simulator are separate trees.
+        # qt6_6121/qt6_6121_device/qt.qt6.6121.qtforios.device/*qtbase*.7z
+        # qt6_6121/qt6_6121_simulator_arm64/qt.qt6.6121.addons.qtshadertools.ios_simulator_arm64/
+        local IOS_VARIANT=${TOOLCHAIN#ios_}
+        local REMOTE_BASES=()
+        if [[ "${TOOLCHAIN}" == ios_* ]]; then
+            REMOTE_BASES+=(
+                "qt6_${VERSION//./}/qt6_${VERSION//./}_${IOS_VARIANT}/qt.qt6.${VERSION//./}.qtforios.${IOS_VARIANT}"
+                "qt6_${VERSION//./}/qt6_${VERSION//./}_${IOS_VARIANT}/qt.qt6.${VERSION//./}.addons.${COMPONENT}.${TOOLCHAIN}"
+            )
+        fi
+        REMOTE_BASES+=(
             # Windows repository format (>=6.11.0)
             # qt6_6110/qt6_6110_msvc2022_64/qt.qt6.6110.win64_msvc2022_64/
             "qt6_${VERSION//./}/qt6_${VERSION//./}_${WIN_TOOLCHAIN_DIR}/qt.qt6.${VERSION//./}.${TOOLCHAIN}"
@@ -524,6 +537,17 @@ function process_qtcreator() {
 
 mkdir -p ${INSTALL_DIR}
 rm -f "${HASH_FILEPATH}"
+
+if [ "${TARGET_PLATFORM}" = "ios" ] && [ "$(version "${VERSION}")" -ge "$(version "6.12.0")" ]; then
+    case "${TOOLCHAIN}" in
+        ios_device|ios_simulator_arm64|ios_simulator_x86_64)
+            ;;
+        *)
+            echo "Qt ${VERSION} has separate iOS packages. Pass --toolchain ios_device, ios_simulator_arm64, or ios_simulator_x86_64." >&2
+            exit 1
+            ;;
+    esac
+fi
 
 TOOLCHAIN_DIR="$(resolve_toolchain_dir)"
 
